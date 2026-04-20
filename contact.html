@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contact — Mount Gilead Friends Retreat</title>
+  <meta name="description" content="Get in touch with Mount Gilead Friends Retreat — for events, volunteer work, or general questions.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+  <div id="nav-placeholder"></div>
+
+  <section class="hero" style="padding-bottom: var(--space-md);">
+    <div class="container">
+      <span class="section-label">Contact</span>
+      <h1>We'd love to hear from you.</h1>
+    </div>
+  </section>
+
+  <section>
+    <div class="container">
+      <div class="contact-grid">
+        <div class="contact-info">
+          <h2>Reach out.</h2>
+          <p>Whether you want to volunteer, attend an event, ask about the land, or explore a partnership — use this form and we'll get back to you.</p>
+          <p style="margin-top: var(--space-md);">We're a small, volunteer-run board. We respond within a few days.</p>
+          <p style="margin-top: var(--space-md); color: var(--color-text-muted); font-size: var(--font-size-sm);">
+            Mount Gilead Friends Retreat<br>
+            Bloomington, Indiana<br>
+            <a href="mailto:contact@mountgileadfriends.org">contact@mountgileadfriends.org</a>
+          </p>
+        </div>
+
+        <div>
+          <form name="contact" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+            <input type="hidden" name="form-name" value="contact">
+            <p style="display:none;">
+              <label>Don't fill this out: <input name="bot-field"></label>
+            </p>
+
+            <div class="form-group">
+              <label for="name">Your name</label>
+              <input type="text" id="name" name="name" required placeholder="Full name">
+            </div>
+
+            <div class="form-group">
+              <label for="email">Email address</label>
+              <input type="email" id="email" name="email" required placeholder="you@example.com">
+            </div>
+
+            <div class="form-group">
+              <label for="reason">What brings you here?</label>
+              <select id="reason" name="reason">
+                <option value="">Select one...</option>
+                <option value="volunteer">I want to volunteer</option>
+                <option value="event">Question about an event</option>
+                <option value="campover">Campover interest</option>
+                <option value="partnership">Partnership or program idea</option>
+                <option value="other">Something else</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="message">Message</label>
+              <textarea id="message" name="message" required placeholder="Tell us what's on your mind..."></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Send Message</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="footer-placeholder"></div>
+
+  <script src="/js/nav.js"></script>
+</body>
+</html>
