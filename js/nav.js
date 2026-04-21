@@ -11,10 +11,11 @@ document.getElementById('nav-placeholder').innerHTML = `
       <span class="nav-logo-text">Mount Gilead Friends</span>
     </a>
     <ul class="nav-links">
-      <li><a href="/field-notes.html" ${currentPage === 'field-notes.html' ? 'class="active"' : ''}>Field Notes</a></li>
+      <li><a href="/projects.html" ${currentPage === 'projects.html' ? 'class="active"' : ''}>Projects</a></li>
       <li><a href="/events.html" ${currentPage === 'events.html' ? 'class="active"' : ''}>Events</a></li>
       <li><a href="/contact.html" ${currentPage === 'contact.html' ? 'class="active"' : ''}>Contact</a></li>
     </ul>
+    <a href="/contact.html" class="btn btn-primary nav-cta">Offer to Help</a>
   </div>
 </nav>
 `;
@@ -25,7 +26,7 @@ document.getElementById('footer-placeholder').innerHTML = `
     <p class="footer-name">Mount Gilead Friends Retreat</p>
     <p class="footer-location">Bloomington, Indiana</p>
     <nav class="footer-nav">
-      <a href="/field-notes.html">Field Notes</a>
+      <a href="/projects.html">Projects</a>
       <a href="/events.html">Events</a>
       <a href="/contact.html">Contact</a>
     </nav>

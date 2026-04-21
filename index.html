@@ -7,7 +7,7 @@
   <meta name="description" content="A Quaker retreat and conservation land near Bloomington, Indiana. Open land, quiet work, and community programs on 60 acres.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
@@ -15,17 +15,18 @@
   <div id="nav-placeholder"></div>
 
   <!-- Hero -->
-  <section class="hero">
-    <div class="container">
-      <p class="hero-eyebrow">Bloomington, Indiana · 2026 Update</p>
-      <h1>The land is being loved and used again.</h1>
-      <p class="lead">Mount Gilead Friends Retreat — 60 acres held in common, tended with care. Here's what's underway.</p>
-      <div class="hero-actions">
-        <a href="/field-notes.html" class="btn btn-primary">Field Notes</a>
-        <a href="/events.html" class="btn btn-outline">Events</a>
-      </div>
+  <section class="hero-split">
+    <!-- HERO IMAGE: swap src for a real photo when available -->
+    <div class="hero-image">
+      <img src="/img/mgfr-map.svg" alt="Map of Mount Gilead Friends Retreat property">
     </div>
-  </section>
+    <div class="hero-text">
+      <p class="hero-eyebrow">Mount Gilead Friends Retreat</p>
+      <h1>The land is being loved and used again.</h1>
+      <a href="/projects.html" class="hero-link">Projects →</a>
+      <a href="/contact.html" class="btn btn-primary hero-visit-btn">Contact before visiting</a>
+    </div>
+  </section><!-- end .hero-split -->
 
   <!-- About -->
   <section class="section-alt">
@@ -68,27 +69,33 @@
     </div>
   </section>
 
+  <!-- Pull Quote -->
+  <section class="pull-quote">
+    <blockquote>"The land holds a kind of memory. Coming here slows you down in the best way."</blockquote>
+    <cite>— A Friend of Mount Gilead</cite>
+  </section>
+
   <!-- What's happening -->
   <section>
     <div class="container">
       <span class="section-label">What We Do</span>
       <h2>Land work. Community programs. Open doors.</h2>
       <div class="card-grid">
-        <div class="card">
+        <a href="/projects.html" class="card card-link">
           <span class="card-label">Stewardship</span>
           <h3>Trails &amp; Land</h3>
           <p>Trail maintenance, invasive species removal with MC-IRIS, bridge upkeep, and the slow work of keeping 60 acres healthy and accessible.</p>
-        </div>
-        <div class="card">
+        </a>
+        <a href="/events.html" class="card card-link">
           <span class="card-label">Programs</span>
           <h3>Gatherings &amp; Learning</h3>
           <p>Family campovers, monthly yoga, outdoor homeschool learning days, and partnerships with local organizations across generations.</p>
-        </div>
-        <div class="card">
+        </a>
+        <a href="/projects.html" class="card card-link">
           <span class="card-label">Restoration</span>
           <h3>Fox Haven</h3>
           <p>Ongoing repairs to our shelter at Fox Haven — a simple structure that has hosted decades of community retreat and quiet use.</p>
-        </div>
+        </a>
       </div>
     </div>
   </section>
