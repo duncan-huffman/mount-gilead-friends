@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Interactive scale elevation of a MagiDome Type 1 (1V) geodesic dome with adjustable per-course strut lengths, knee wall, and scale references.">
+</head>
+<body>
+<title>MagiDome 1V Visualizer</title>
+<style>
+  :root{
+    --bg:#f6f4ee; --panel:#ffffff; --ink:#2b2a26; --muted:#6b6a63;
+    --line:#e2ded4; --accent:#4b7a3f; --accent-ink:#2f5228;
+    --warn-bg:#fdf0e6; --warn-ink:#8a4b1f; --ok-bg:#eaf3e6; --ok-ink:#2f5228;
+    --c-base:#8a5a2b; --c-upper:#2f6f4f; --c-diag:#b8863b; --c-spoke:#3d6b8f;
+    --c-post:#6b7280; --c-sill:#4b5563;
+    --radius:12px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0}
+  .app{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink); background:var(--bg); min-height:100vh;
+    padding:16px; max-width:1080px; margin:0 auto;
+    -webkit-text-size-adjust:100%;
+  }
+  header.app-header{display:flex; flex-wrap:wrap; align-items:baseline; gap:10px 14px; margin-bottom:14px}
+  header.app-header h1{font-size:20px; margin:0; letter-spacing:-0.01em}
+  header.app-header .sub{color:var(--muted); font-size:13px; margin:0}
+  .badge{font-size:12px; font-weight:600; padding:3px 9px; border-radius:999px; white-space:nowrap}
+  .badge.ok{background:var(--ok-bg); color:var(--ok-ink)}
+  .badge.bad{background:#fbe4e4; color:#8a2020}
+  .layout{display:grid; grid-template-columns:1fr; gap:16px}
+  @media(min-width:860px){ .layout{grid-template-columns:340px 1fr} }
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:14px}
+  .controls h2, .panels h2{font-size:13px; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); margin:0 0 10px}
+  .ctl{margin-bottom:14px}
+  .ctl:last-child{margin-bottom:0}
+  .ctl .row{display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:5px}
+  .ctl label{font-size:14px; font-weight:600}
+  .ctl .val{font-size:13px; color:var(--accent-ink); font-variant-numeric:tabular-nums; font-weight:600}
+  input[type=range]{width:100%; accent-color:var(--accent); height:26px}
+  select{font-size:14px; padding:6px 8px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink)}
+  .toggle{display:flex; align-items:center; gap:9px; font-size:14px; font-weight:600; cursor:pointer}
+  .toggle input{width:18px; height:18px; accent-color:var(--accent)}
+  .divider{height:1px; background:var(--line); margin:14px 0}
+  .swatch{display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; vertical-align:middle}
+  button.btn{
+    width:100%; font-size:14px; font-weight:600; padding:10px; border-radius:10px;
+    border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer;
+  }
+  button.btn.secondary{background:#fff; color:var(--accent-ink)}
+  button.btn:active{transform:translateY(1px)}
+  .hidden{display:none !important}
+  #drawing{width:100%; overflow-x:auto}
+  #drawing svg{width:100%; height:auto; display:block; background:#fbfaf6; border-radius:8px}
+  .panels{display:grid; grid-template-columns:1fr; gap:12px; margin-top:12px}
+  @media(min-width:560px){ .panels{grid-template-columns:1fr 1fr} }
+  .panels .full{grid-column:1/-1}
+  table.data{width:100%; border-collapse:collapse; font-size:13px}
+  table.data td{padding:3px 0; border-bottom:1px solid var(--line)}
+  table.data td:last-child{text-align:right; font-variant-numeric:tabular-nums; font-weight:600}
+  table.data tr:last-child td{border-bottom:none}
+  .warnlist{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:7px}
+  .warnlist li{font-size:13px; padding:8px 10px; border-radius:8px; line-height:1.35}
+  .warnlist li.warn{background:var(--warn-bg); color:var(--warn-ink)}
+  .warnlist li.ok{background:var(--ok-bg); color:var(--ok-ink)}
+  .legend{display:flex; flex-wrap:wrap; gap:10px; font-size:12px; color:var(--muted); margin-top:8px}
+  .legend span{display:inline-flex; align-items:center}
+  .foot{color:var(--muted); font-size:12px; margin-top:14px; line-height:1.4}
+</style>
+
+<div class="app">
+  <header class="app-header">
+    <h1>MagiDome 1V Visualizer</h1>
+    <p class="sub">Scale elevation of a Type&nbsp;1 geodesic dome</p>
+    <span id="selftest" class="badge">testing…</span>
+  </header>
+
+  <div class="layout">
+    <!-- CONTROLS -->
+    <section class="controls card">
+      <h2>Controls</h2>
+
+      <div class="ctl">
+        <div class="row"><label for="units">Units</label></div>
+        <select id="units">
+          <option value="ft-in">Feet &amp; inches</option>
+          <option value="in">Inches</option>
+          <option value="m">Meters</option>
+        </select>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="ctl">
+        <label class="toggle"><input type="checkbox" id="lockEqual" checked> Lock all struts equal</label>
+      </div>
+
+      <div class="ctl" id="masterGroup">
+        <div class="row"><label for="master">Strut length</label><span class="val" id="valMaster"></span></div>
+        <input type="range" id="master" min="3" max="8" step="0.05" value="7">
+      </div>
+
+      <div id="perCourse" class="hidden">
+        <div class="ctl">
+          <div class="row"><label for="s_base"><span class="swatch" style="background:var(--c-base)"></span>Base ring</label><span class="val" id="valBase"></span></div>
+          <input type="range" id="s_base" min="3" max="8" step="0.05" value="7">
+        </div>
+        <div class="ctl">
+          <div class="row"><label for="s_upper"><span class="swatch" style="background:var(--c-upper)"></span>Upper ring</label><span class="val" id="valUpper"></span></div>
+          <input type="range" id="s_upper" min="3" max="8" step="0.05" value="7">
+        </div>
+        <div class="ctl">
+          <div class="row"><label for="s_diag"><span class="swatch" style="background:var(--c-diag)"></span>Diagonal band</label><span class="val" id="valDiag"></span></div>
+          <input type="range" id="s_diag" min="3" max="8" step="0.05" value="7">
+        </div>
+        <div class="ctl">
+          <div class="row"><label for="s_spoke"><span class="swatch" style="background:var(--c-spoke)"></span>Apex spokes</label><span class="val" id="valSpoke"></span></div>
+          <input type="range" id="s_spoke" min="3" max="8" step="0.05" value="7">
+        </div>
+      </div>
+
+      <div class="ctl">
+        <button class="btn secondary" id="reset">Reset to true 1V</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="ctl">
+        <label class="toggle"><input type="checkbox" id="kneeEnabled"> Knee wall</label>
+      </div>
+      <div class="ctl" id="kneeGroup">
+        <div class="row"><label for="kneeHeight">Knee wall height</label><span class="val" id="valKnee"></span></div>
+        <input type="range" id="kneeHeight" min="0.5" max="6" step="0.05" value="2">
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="ctl">
+        <label class="toggle"><input type="checkbox" id="human" checked> Human reference</label>
+      </div>
+      <div class="ctl" id="humanGroup">
+        <div class="row"><label for="humanHeight">Height</label><span class="val" id="valHuman"></span></div>
+        <input type="range" id="humanHeight" min="4.5" max="7" step="0.05" value="5.75">
+      </div>
+      <div class="ctl">
+        <label class="toggle"><input type="checkbox" id="tree" checked> Tree reference</label>
+      </div>
+      <div class="ctl" id="treeGroup">
+        <div class="row"><label for="treeHeight">Height</label><span class="val" id="valTree"></span></div>
+        <input type="range" id="treeHeight" min="8" max="30" step="0.5" value="18">
+      </div>
+    </section>
+
+    <!-- STAGE -->
+    <section class="stage">
+      <div class="card">
+        <div id="drawing"></div>
+        <div class="legend">
+          <span><span class="swatch" style="background:var(--c-base)"></span>base</span>
+          <span><span class="swatch" style="background:var(--c-upper)"></span>upper</span>
+          <span><span class="swatch" style="background:var(--c-diag)"></span>diagonal band</span>
+          <span><span class="swatch" style="background:var(--c-spoke)"></span>apex spokes</span>
+          <span><span class="swatch" style="background:var(--c-post)"></span>knee posts / sill</span>
+        </div>
+      </div>
+
+      <div class="panels">
+        <div class="card"><h2>Dome stats</h2><div id="stats"></div></div>
+        <div class="card"><h2>Cut list</h2><div id="cutlist"></div></div>
+        <div class="card full"><h2>Notes &amp; warnings</h2><ul id="warnings" class="warnlist"></ul></div>
+      </div>
+
+      <p class="foot">
+        Elevation is edge-forward (a flat pentagon face toward you); back struts are drawn lighter for depth.
+        Pure 1V dome = 25 equal struts + 11 hubs. All lengths are hub-center to hub-center chords (no hub offset modeled).
+      </p>
+    </section>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- State (single source of truth) ----------
+  var state = {
+    units: 'ft-in',
+    struts: { base:7, upper:7, diag:7, spoke:7 },
+    lockEqual: true,
+    kneeWall: { enabled:false, height:2 },
+    scaleRefs: { human:true, humanHeight:5.75, tree:true, treeHeight:18 }
+  };
+
+  // ---------- Geometry module (pure) ----------
+  var SIN36 = 0.5877852522924731, COS36 = 0.8090169943749475, DEG = Math.PI/180;
+
+  function geometry(s){
+    var Lb=s.struts.base, Lu=s.struts.upper, Ld=s.struts.diag, Lsp=s.struts.spoke;
+    var r_b = Lb/(2*SIN36), r_u = Lu/(2*SIN36);
+    var d_h = Math.sqrt(r_b*r_b + r_u*r_u - 2*r_b*r_u*COS36);
+    var rise_diag  = (Ld  >= d_h) ? Math.sqrt(Ld*Ld  - d_h*d_h) : NaN;
+    var rise_spoke = (Lsp >= r_u) ? Math.sqrt(Lsp*Lsp - r_u*r_u) : NaN;
+    var h_knee = s.kneeWall.enabled ? s.kneeWall.height : 0;
+    var z_base = h_knee, z_upper = h_knee + rise_diag, z_apex = z_upper + rise_spoke;
+
+    var rot = -126*DEG; // edge-forward: a base edge midpoint faces the viewer
+    var base=[], upper=[], ground=[];
+    for(var k=0;k<5;k++){
+      var ab = (72*k)*DEG + rot;
+      base.push({x:r_b*Math.cos(ab), y:r_b*Math.sin(ab), z:z_base});
+      var au = (72*k+36)*DEG + rot;
+      upper.push({x:r_u*Math.cos(au), y:r_u*Math.sin(au), z:z_upper});
+      if(s.kneeWall.enabled) ground.push({x:r_b*Math.cos(ab), y:r_b*Math.sin(ab), z:0});
+    }
+    var apex = {x:0,y:0,z:z_apex};
+
+    var edges=[];
+    function E(a,b,course){ edges.push({a:a,b:b,course:course}); }
+    for(var k2=0;k2<5;k2++){
+      E(base[k2],  base[(k2+1)%5],  'base');
+      E(upper[k2], upper[(k2+1)%5], 'upper');
+      E(base[k2],  upper[k2],       'diag');
+      E(base[k2],  upper[(k2+4)%5], 'diag');
+      E(upper[k2], apex,            'spoke');
+      if(s.kneeWall.enabled){
+        E(ground[k2], base[k2],        'post');
+        E(ground[k2], ground[(k2+1)%5],'sill');
+      }
+    }
+
+    var allVerts = base.concat(upper, [apex], ground);
+    var eps = 1e-6;
+    var isTrue1V = Math.abs(Lb-Lu)<eps && Math.abs(Lb-Ld)<eps && Math.abs(Lb-Lsp)<eps && !s.kneeWall.enabled;
+
+    var longStruts=[];
+    [['base',Lb],['upper',Lu],['diag',Ld],['spoke',Lsp]].forEach(function(p){ if(p[1]>8) longStruts.push({name:p[0], len:p[1]}); });
+
+    return {
+      base:base, upper:upper, apex:apex, ground:ground, edges:edges, allVerts:allVerts,
+      dims:{ r_b:r_b, r_u:r_u, d_h:d_h, diameter:2*r_b, ridgeHeight:z_apex,
+             wallHeight:z_upper, kneeHeight:h_knee, footprintArea:2.5*r_b*r_b*Math.sin(72*DEG) },
+      lengths:{ base:Lb, upper:Lu, diag:Ld, spoke:Lsp },
+      valid: isFinite(z_apex),
+      isTrue1V: isTrue1V,
+      issues:{ longStruts:longStruts, bandInvalid:(Ld<d_h), spokeInvalid:(Lsp<r_u), deviates:(!isTrue1V && !s.kneeWall.enabled) }
+    };
+  }
+
+  // ---------- Unit formatting ----------
+  function fmtLen(feet){
+    if(!isFinite(feet)) return '—';
+    if(state.units==='in') return (feet*12).toFixed(1)+'"';
+    if(state.units==='m')  return (feet*0.3048).toFixed(2)+' m';
+    var f = Math.floor(feet + 1e-9);
+    var inch = Math.round((feet - f)*12);
+    if(inch===12){ f+=1; inch=0; }
+    return f+"' "+inch+'"';
+  }
+  function fmtArea(sqft){
+    if(!isFinite(sqft)) return '—';
+    if(state.units==='m') return (sqft*0.09290304).toFixed(1)+' m²';
+    return sqft.toFixed(1)+' ft²';
+  }
+
+  // ---------- SVG elevation ----------
+  var COLORS = { base:'#8a5a2b', upper:'#2f6f4f', diag:'#b8863b', spoke:'#3d6b8f', post:'#6b7280', sill:'#4b5563' };
+
+  function buildSVG(geo){
+    var W=680, H=560, mT=28, mB=74, mS=40;
+    var dims=geo.dims, rb=dims.r_b;
+
+    // collect finite world extents
+    var xs=[], zs=[];
+    geo.allVerts.forEach(function(v){ if(isFinite(v.x)&&isFinite(v.z)){ xs.push(v.x); zs.push(v.z);} });
+    xs.push(rb, -rb); zs.push(0); // diameter dim reaches ±r_b
+    var hx=null, tx=null, tw=0;
+    if(state.scaleRefs.human){ hx = -(rb + 1.4); xs.push(hx-0.8, hx+0.8); zs.push(state.scaleRefs.humanHeight); }
+    if(state.scaleRefs.tree){ tw = Math.min(state.scaleRefs.treeHeight*0.36, 7); tx = (rb + 2.2 + tw/2); xs.push(tx-tw/2, tx+tw/2); zs.push(state.scaleRefs.treeHeight); }
+
+    var minX=Math.min.apply(null,xs), maxX=Math.max.apply(null,xs), maxZ=Math.max.apply(null,zs);
+    if(!isFinite(maxZ) || maxZ<=0) maxZ=1;
+    var scale = Math.min((W-2*mS)/(maxX-minX), (H-mT-mB)/maxZ);
+    var contentW=(maxX-minX)*scale, shift=((W-2*mS)-contentW)/2;
+    var oy = H - mB;
+    function sx(x){ return mS + shift + (x-minX)*scale; }
+    function sy(z){ return oy - z*scale; }
+
+    var s = [];
+    s.push('<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" font-family="inherit">');
+
+    // ground
+    s.push('<line x1="'+(mS-6)+'" y1="'+oy+'" x2="'+(W-mS+6)+'" y2="'+oy+'" stroke="#c7bfae" stroke-width="1.5"/>');
+
+    // refs behind
+    if(state.scaleRefs.tree)  s.push(treeSVG(sx(tx), oy, state.scaleRefs.treeHeight*scale));
+    if(state.scaleRefs.human) s.push(personSVG(sx(hx), oy, state.scaleRefs.humanHeight*scale));
+
+    // depth range for opacity
+    var ys = geo.allVerts.map(function(v){return v.y;});
+    var minY=Math.min.apply(null,ys), maxY=Math.max.apply(null,ys), yr=(maxY-minY)||1;
+
+    // edges
+    geo.edges.forEach(function(e){
+      if(!(isFinite(e.a.x)&&isFinite(e.a.z)&&isFinite(e.b.x)&&isFinite(e.b.z))) return;
+      var avgY=(e.a.y+e.b.y)/2;
+      var op=(0.42 + 0.58*((maxY-avgY)/yr)).toFixed(2);
+      var w=(e.course==='sill'||e.course==='post')?2.2:2.6;
+      s.push('<line x1="'+sx(e.a.x).toFixed(1)+'" y1="'+sy(e.a.z).toFixed(1)+
+             '" x2="'+sx(e.b.x).toFixed(1)+'" y2="'+sy(e.b.z).toFixed(1)+
+             '" stroke="'+COLORS[e.course]+'" stroke-width="'+w+'" stroke-linecap="round" opacity="'+op+'"/>');
+    });
+
+    // vertex dots (hubs) - front-ish only for clarity
+    geo.allVerts.forEach(function(v){
+      if(!(isFinite(v.x)&&isFinite(v.z))) return;
+      var op=(0.35+0.55*((maxY-v.y)/yr)).toFixed(2);
+      s.push('<circle cx="'+sx(v.x).toFixed(1)+'" cy="'+sy(v.z).toFixed(1)+'" r="3" fill="#3a382f" opacity="'+op+'"/>');
+    });
+
+    // dimensions
+    // diameter (below, horizontal)
+    if(isFinite(rb)){
+      var dY=oy+30;
+      s.push(hdim(sx(-rb), sx(rb), dY, 'Ø '+fmtLen(dims.diameter)));
+    }
+    // ridge height (right, vertical)
+    if(isFinite(dims.ridgeHeight)){
+      s.push(vdim(sx(rb)+16, sy(0), sy(dims.ridgeHeight), 'Ridge '+fmtLen(dims.ridgeHeight), 'right'));
+    }
+    // wall height to upper ring (left, vertical)
+    if(isFinite(dims.wallHeight)){
+      s.push(vdim(sx(-rb)-16, sy(0), sy(dims.wallHeight), 'Wall '+fmtLen(dims.wallHeight), 'left'));
+    }
+    // knee height marker
+    if(state.kneeWall.enabled && dims.kneeHeight>0){
+      s.push(vdim(sx(rb)+40, sy(0), sy(dims.kneeHeight), 'Knee '+fmtLen(dims.kneeHeight), 'right'));
+    }
+
+    // scale bar (bottom-left)
+    var barFt = [10,5,2,1].filter(function(b){ return b*scale < W*0.32 && b <= (maxX-minX); })[0] || 1;
+    var bx0=mS, by=H-16, bx1=mS+barFt*scale;
+    s.push('<line x1="'+bx0+'" y1="'+by+'" x2="'+bx1+'" y2="'+by+'" stroke="#7a7466" stroke-width="2"/>');
+    s.push('<line x1="'+bx0+'" y1="'+(by-4)+'" x2="'+bx0+'" y2="'+(by+4)+'" stroke="#7a7466" stroke-width="2"/>');
+    s.push('<line x1="'+bx1+'" y1="'+(by-4)+'" x2="'+bx1+'" y2="'+(by+4)+'" stroke="#7a7466" stroke-width="2"/>');
+    s.push('<text x="'+(bx1+8)+'" y="'+(by+4)+'" font-size="12" fill="#7a7466">'+fmtLen(barFt)+'</text>');
+
+    // ref labels
+    if(state.scaleRefs.human) s.push('<text x="'+sx(hx)+'" y="'+(oy+16)+'" font-size="11" fill="#6b6a63" text-anchor="middle">'+fmtLen(state.scaleRefs.humanHeight)+'</text>');
+    if(state.scaleRefs.tree)  s.push('<text x="'+sx(tx)+'" y="'+(oy+16)+'" font-size="11" fill="#6b6a63" text-anchor="middle">'+fmtLen(state.scaleRefs.treeHeight)+'</text>');
+
+    // title
+    s.push('<text x="'+mS+'" y="18" font-size="12" fill="#9a9488">Elevation — edge-forward</text>');
+
+    s.push('</svg>');
+    return s.join('');
+  }
+
+  function hdim(x1,x2,y,label){
+    var g=[];
+    g.push('<line x1="'+x1.toFixed(1)+'" y1="'+y+'" x2="'+x2.toFixed(1)+'" y2="'+y+'" stroke="#9a9488" stroke-width="1"/>');
+    g.push('<line x1="'+x1.toFixed(1)+'" y1="'+(y-4)+'" x2="'+x1.toFixed(1)+'" y2="'+(y+4)+'" stroke="#9a9488" stroke-width="1"/>');
+    g.push('<line x1="'+x2.toFixed(1)+'" y1="'+(y-4)+'" x2="'+x2.toFixed(1)+'" y2="'+(y+4)+'" stroke="#9a9488" stroke-width="1"/>');
+    g.push('<rect x="'+(((x1+x2)/2)-38)+'" y="'+(y-9)+'" width="76" height="15" fill="#fbfaf6"/>');
+    g.push('<text x="'+((x1+x2)/2)+'" y="'+(y+3)+'" font-size="11.5" fill="#5c584d" text-anchor="middle">'+label+'</text>');
+    return g.join('');
+  }
+  function vdim(x,y0,y1,label,side){
+    // y0 = ground (bottom, larger), y1 = top (smaller)
+    var g=[];
+    g.push('<line x1="'+x+'" y1="'+y0+'" x2="'+x+'" y2="'+y1+'" stroke="#9a9488" stroke-width="1"/>');
+    g.push('<line x1="'+(x-4)+'" y1="'+y0+'" x2="'+(x+4)+'" y2="'+y0+'" stroke="#9a9488" stroke-width="1"/>');
+    g.push('<line x1="'+(x-4)+'" y1="'+y1+'" x2="'+(x+4)+'" y2="'+y1+'" stroke="#9a9488" stroke-width="1"/>');
+    var ty=(y0+y1)/2, tx=(side==='right')?x+6:x-6, anchor=(side==='right')?'start':'end';
+    g.push('<text x="'+tx+'" y="'+ty+'" font-size="11.5" fill="#5c584d" text-anchor="'+anchor+'" transform="rotate(-90 '+tx+' '+ty+')">'+label+'</text>');
+    return g.join('');
+  }
+
+  function personSVG(cx, gy, hpx){
+    var headR=hpx*0.075, headCy=gy-hpx+headR, bodyTop=headCy+headR;
+    var sw=hpx*0.12; // half shoulder
+    return '<g fill="#3f4b3a" opacity="0.9">'+
+      '<circle cx="'+cx.toFixed(1)+'" cy="'+headCy.toFixed(1)+'" r="'+headR.toFixed(1)+'"/>'+
+      '<path d="M'+(cx-sw).toFixed(1)+','+(bodyTop+hpx*0.04).toFixed(1)+
+        ' Q'+cx.toFixed(1)+','+bodyTop.toFixed(1)+' '+(cx+sw).toFixed(1)+','+(bodyTop+hpx*0.04).toFixed(1)+
+        ' L'+(cx+hpx*0.06).toFixed(1)+','+gy.toFixed(1)+
+        ' L'+(cx-hpx*0.06).toFixed(1)+','+gy.toFixed(1)+' Z"/></g>';
+  }
+  function treeSVG(cx, gy, hpx){
+    var trunkW=hpx*0.06, trunkH=hpx*0.34, cr=hpx*0.26, ccy=gy-hpx+cr;
+    return '<g>'+
+      '<rect x="'+(cx-trunkW/2).toFixed(1)+'" y="'+(gy-trunkH).toFixed(1)+'" width="'+trunkW.toFixed(1)+'" height="'+trunkH.toFixed(1)+'" fill="#6b4f2a"/>'+
+      '<circle cx="'+(cx-cr*0.55).toFixed(1)+'" cy="'+(ccy+cr*0.5).toFixed(1)+'" r="'+(cr*0.72).toFixed(1)+'" fill="#4b7a3f"/>'+
+      '<circle cx="'+(cx+cr*0.55).toFixed(1)+'" cy="'+(ccy+cr*0.5).toFixed(1)+'" r="'+(cr*0.72).toFixed(1)+'" fill="#4b7a3f"/>'+
+      '<circle cx="'+cx.toFixed(1)+'" cy="'+ccy.toFixed(1)+'" r="'+cr.toFixed(1)+'" fill="#57894a"/></g>';
+  }
+
+  // ---------- Panels ----------
+  function fillStats(geo){
+    var d=geo.dims, rows=[
+      ['Base diameter', fmtLen(d.diameter)],
+      ['Ridge height', fmtLen(d.ridgeHeight)],
+      ['Wall height (upper ring)', fmtLen(d.wallHeight)],
+    ];
+    if(state.kneeWall.enabled) rows.push(['Knee wall height', fmtLen(d.kneeHeight)]);
+    rows.push(['Footprint area', fmtArea(d.footprintArea)]);
+    document.getElementById('stats').innerHTML =
+      '<table class="data">'+rows.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>';}).join('')+'</table>';
+  }
+
+  function fillCutlist(geo){
+    var L=geo.lengths;
+    var rows=[
+      ['Base ring', 5, L.base],
+      ['Upper ring', 5, L.upper],
+      ['Diagonal band', 10, L.diag],
+      ['Apex spokes', 5, L.spoke]
+    ];
+    if(state.kneeWall.enabled){
+      rows.push(['Knee posts', 5, state.kneeWall.height]);
+      // sill length = base pentagon edge = 2*r_b*sin36 = L.base
+      rows.push(['Knee sill', 5, L.base]);
+    }
+    var total = rows.reduce(function(a,r){return a+r[1];},0);
+    var body = rows.map(function(r){
+      return '<tr><td>'+r[0]+' × '+r[1]+'</td><td>'+fmtLen(r[2])+'</td></tr>';
+    }).join('');
+    var hubs = state.kneeWall.enabled ? '11 hubs + 5 knee posts' : '11 hubs';
+    document.getElementById('cutlist').innerHTML =
+      '<table class="data">'+body+'<tr><td>Total struts</td><td>'+total+'</td></tr></table>'+
+      '<div class="foot" style="margin-top:8px">'+hubs+
+      (geo.isTrue1V ? ' · standard build: 25 equal struts @ '+fmtLen(geo.lengths.base) : '')+'</div>';
+  }
+
+  function fillWarnings(geo){
+    var items=[], iss=geo.issues;
+    if(iss.bandInvalid) items.push(['warn','Diagonal struts are too short to span the band (L_diag < '+fmtLen(geo.dims.d_h)+'). The upper ring can\'t close — lengthen the diagonal band.']);
+    if(iss.spokeInvalid) items.push(['warn','Apex spokes are too short to reach the axis (L_spoke < '+fmtLen(geo.dims.r_u)+'). Lengthen the apex spokes.']);
+    iss.longStruts.forEach(function(p){ items.push(['warn','The '+p.name+' strut ('+fmtLen(p.len)+') exceeds MagiDome\'s ~6–8 ft recommendation.']); });
+    if(iss.deviates && geo.valid) items.push(['warn','Shape deviates from the true 1V icosahedron (fine for experimentation). Use “Reset to true 1V” to restore it.']);
+    if(items.length===0){
+      var msg = geo.isTrue1V ? '✓ Valid true 1V dome — matches the icosahedral geometry.' : '✓ Geometry is valid and buildable.';
+      items.push(['ok', msg]);
+    }
+    document.getElementById('warnings').innerHTML =
+      items.map(function(it){return '<li class="'+it[0]+'">'+it[1]+'</li>';}).join('');
+  }
+
+  // ---------- Value labels ----------
+  function setText(id,t){ var el=document.getElementById(id); if(el) el.textContent=t; }
+  function updateValueLabels(){
+    setText('valMaster', fmtLen(state.struts.base));
+    setText('valBase',  fmtLen(state.struts.base));
+    setText('valUpper', fmtLen(state.struts.upper));
+    setText('valDiag',  fmtLen(state.struts.diag));
+    setText('valSpoke', fmtLen(state.struts.spoke));
+    setText('valKnee',  fmtLen(state.kneeWall.height));
+    setText('valHuman', fmtLen(state.scaleRefs.humanHeight));
+    setText('valTree',  fmtLen(state.scaleRefs.treeHeight));
+  }
+
+  // ---------- Control visibility ----------
+  function syncVisibility(){
+    document.getElementById('masterGroup').classList.toggle('hidden', !state.lockEqual);
+    document.getElementById('perCourse').classList.toggle('hidden', state.lockEqual);
+    document.getElementById('kneeGroup').classList.toggle('hidden', !state.kneeWall.enabled);
+    document.getElementById('humanGroup').classList.toggle('hidden', !state.scaleRefs.human);
+    document.getElementById('treeGroup').classList.toggle('hidden', !state.scaleRefs.tree);
+  }
+
+  // ---------- Render ----------
+  function render(){
+    syncVisibility();
+    var geo = geometry(state);
+    document.getElementById('drawing').innerHTML = buildSVG(geo);
+    fillStats(geo); fillCutlist(geo); fillWarnings(geo);
+    updateValueLabels();
+  }
+
+  // ---------- Wiring ----------
+  function bindRange(id, apply){
+    var el=document.getElementById(id);
+    el.addEventListener('input', function(){ apply(parseFloat(el.value)); render(); });
+  }
+  function syncInputsFromState(){
+    document.getElementById('master').value = state.struts.base;
+    document.getElementById('s_base').value = state.struts.base;
+    document.getElementById('s_upper').value = state.struts.upper;
+    document.getElementById('s_diag').value = state.struts.diag;
+    document.getElementById('s_spoke').value = state.struts.spoke;
+    document.getElementById('kneeHeight').value = state.kneeWall.height;
+    document.getElementById('humanHeight').value = state.scaleRefs.humanHeight;
+    document.getElementById('treeHeight').value = state.scaleRefs.treeHeight;
+    document.getElementById('lockEqual').checked = state.lockEqual;
+    document.getElementById('kneeEnabled').checked = state.kneeWall.enabled;
+    document.getElementById('human').checked = state.scaleRefs.human;
+    document.getElementById('tree').checked = state.scaleRefs.tree;
+    document.getElementById('units').value = state.units;
+  }
+
+  document.getElementById('units').addEventListener('change', function(e){ state.units=e.target.value; render(); });
+
+  document.getElementById('lockEqual').addEventListener('change', function(e){
+    state.lockEqual = e.target.checked;
+    if(state.lockEqual){ // collapse to the base value
+      var v=state.struts.base;
+      state.struts = {base:v, upper:v, diag:v, spoke:v};
+      syncInputsFromState();
+    }
+    render();
+  });
+
+  bindRange('master', function(v){ state.struts={base:v,upper:v,diag:v,spoke:v}; syncInputsFromState(); });
+  bindRange('s_base', function(v){ state.struts.base=v; });
+  bindRange('s_upper',function(v){ state.struts.upper=v; });
+  bindRange('s_diag', function(v){ state.struts.diag=v; });
+  bindRange('s_spoke',function(v){ state.struts.spoke=v; });
+
+  document.getElementById('kneeEnabled').addEventListener('change', function(e){ state.kneeWall.enabled=e.target.checked; render(); });
+  bindRange('kneeHeight', function(v){ state.kneeWall.height=v; });
+
+  document.getElementById('human').addEventListener('change', function(e){ state.scaleRefs.human=e.target.checked; render(); });
+  bindRange('humanHeight', function(v){ state.scaleRefs.humanHeight=v; });
+  document.getElementById('tree').addEventListener('change', function(e){ state.scaleRefs.tree=e.target.checked; render(); });
+  bindRange('treeHeight', function(v){ state.scaleRefs.treeHeight=v; });
+
+  document.getElementById('reset').addEventListener('click', function(){
+    var v = 7;
+    state.lockEqual = true;
+    state.struts = {base:v, upper:v, diag:v, spoke:v};
+    state.kneeWall.enabled = false;
+    syncInputsFromState();
+    render();
+  });
+
+  // ---------- Self-test (true 1V invariants) ----------
+  function selfTest(){
+    var g = geometry({ units:'ft-in', struts:{base:1,upper:1,diag:1,spoke:1}, lockEqual:true,
+                       kneeWall:{enabled:false,height:0}, scaleRefs:{human:false,tree:false} });
+    var okDia = Math.abs(g.dims.diameter - 1.7013016) < 1e-4;
+    var okHt  = Math.abs(g.dims.ridgeHeight - 1.3763819) < 1e-4;
+    var el=document.getElementById('selftest');
+    if(okDia && okHt){ el.className='badge ok'; el.textContent='self-test ✓ true 1V'; }
+    else { el.className='badge bad'; el.textContent='self-test ✗'; }
+  }
+
+  // ---------- Boot ----------
+  syncInputsFromState();
+  selfTest();
+  render();
+})();
+</script>
+
+</body>
+</html>
