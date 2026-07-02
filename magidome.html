@@ -40,6 +40,8 @@
   .ctl label{font-size:14px; font-weight:600}
   .ctl .val{font-size:13px; color:var(--accent-ink); font-variant-numeric:tabular-nums; font-weight:600}
   input[type=range]{width:100%; accent-color:var(--accent); height:26px}
+  .ends{display:flex; justify-content:space-between; font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; margin-top:1px}
+  .ctl .val{font-size:15px}
   select{font-size:14px; padding:6px 8px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink)}
   .toggle{display:flex; align-items:center; gap:9px; font-size:14px; font-weight:600; cursor:pointer}
   .toggle input{width:18px; height:18px; accent-color:var(--accent)}
@@ -460,6 +462,24 @@
     setText('valTree',  fmtLen(state.scaleRefs.treeHeight));
   }
 
+  // min/max endpoint labels under every slider, in the current units
+  function decorateSliders(){
+    var ranges = document.querySelectorAll('input[type=range]');
+    for(var i=0;i<ranges.length;i++){
+      var r = ranges[i];
+      var ends = r.nextElementSibling;
+      if(!ends || !ends.classList || !ends.classList.contains('ends')){
+        ends = document.createElement('div');
+        ends.className = 'ends';
+        ends.appendChild(document.createElement('span'));
+        ends.appendChild(document.createElement('span'));
+        r.parentNode.insertBefore(ends, r.nextSibling);
+      }
+      ends.children[0].textContent = fmtLen(parseFloat(r.min));
+      ends.children[1].textContent = fmtLen(parseFloat(r.max));
+    }
+  }
+
   // ---------- Control visibility ----------
   function syncVisibility(){
     document.getElementById('masterGroup').classList.toggle('hidden', !state.lockEqual);
@@ -476,6 +496,7 @@
     document.getElementById('drawing').innerHTML = buildSVG(geo);
     fillStats(geo); fillCutlist(geo); fillWarnings(geo);
     updateValueLabels();
+    decorateSliders();
   }
 
   // ---------- Wiring ----------
