@@ -110,25 +110,25 @@
 
       <div class="ctl" id="masterGroup">
         <div class="row"><label for="master">Strut length</label><span class="val" id="valMaster"></span></div>
-        <input type="range" id="master" min="3" max="8" step="0.05" value="7">
+        <input type="range" id="master" min="3" max="16" step="0.05" value="8">
       </div>
 
       <div id="perCourse" class="hidden">
         <div class="ctl">
           <div class="row"><label for="s_base"><span class="swatch" style="background:var(--c-base)"></span>Base ring</label><span class="val" id="valBase"></span></div>
-          <input type="range" id="s_base" min="3" max="8" step="0.05" value="7">
+          <input type="range" id="s_base" min="3" max="16" step="0.05" value="8">
         </div>
         <div class="ctl">
           <div class="row"><label for="s_upper"><span class="swatch" style="background:var(--c-upper)"></span>Upper ring</label><span class="val" id="valUpper"></span></div>
-          <input type="range" id="s_upper" min="3" max="8" step="0.05" value="7">
+          <input type="range" id="s_upper" min="3" max="16" step="0.05" value="8">
         </div>
         <div class="ctl">
           <div class="row"><label for="s_diag"><span class="swatch" style="background:var(--c-diag)"></span>Diagonal band</label><span class="val" id="valDiag"></span></div>
-          <input type="range" id="s_diag" min="3" max="8" step="0.05" value="7">
+          <input type="range" id="s_diag" min="3" max="16" step="0.05" value="8">
         </div>
         <div class="ctl">
           <div class="row"><label for="s_spoke"><span class="swatch" style="background:var(--c-spoke)"></span>Apex spokes</label><span class="val" id="valSpoke"></span></div>
-          <input type="range" id="s_spoke" min="3" max="8" step="0.05" value="7">
+          <input type="range" id="s_spoke" min="3" max="16" step="0.05" value="8">
         </div>
       </div>
 
@@ -153,7 +153,7 @@
       </div>
       <div class="ctl" id="humanGroup">
         <div class="row"><label for="humanHeight">Height</label><span class="val" id="valHuman"></span></div>
-        <input type="range" id="humanHeight" min="4.5" max="7" step="0.05" value="5.75">
+        <input type="range" id="humanHeight" min="4.5" max="7" step="0.0417" value="5.667">
       </div>
       <div class="ctl">
         <label class="toggle"><input type="checkbox" id="tree" checked> Tree reference</label>
@@ -233,11 +233,11 @@
   var state = {
     units: 'ft-in',
     view: 'elevation',                 // 'elevation' | 'plan'
-    struts: { base:7, upper:7, diag:7, spoke:7 },
+    struts: { base:8, upper:8, diag:8, spoke:8 },
     lockEqual: true,
     kneeWall: { enabled:false, height:2 },
     door: { enabled:false, width:2.667, height:6.667, placement:'baseBay', removeStruts:true },
-    scaleRefs: { human:true, humanHeight:5.75, tree:true, treeHeight:18, truck:false }
+    scaleRefs: { human:true, humanHeight:5.667, tree:true, treeHeight:18, truck:false }
   };
 
   // Toyota Tundra CrewMax (5.5 ft bed): 233.6 x 80.2 x 78.0 in, fixed dims.
@@ -755,7 +755,7 @@
   document.getElementById('doorRemove').addEventListener('change', function(e){ state.door.removeStruts=e.target.checked; render(); });
 
   document.getElementById('reset').addEventListener('click', function(){
-    var v = 7;
+    var v = 8;
     state.lockEqual = true;
     state.struts = {base:v, upper:v, diag:v, spoke:v};
     state.kneeWall.enabled = false;
