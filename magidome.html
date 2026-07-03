@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Interactive scale drawings (elevation + top-down) of a MagiDome Type 1 (1V) geodesic dome with adjustable struts, knee wall, bracing, door, joint angles, and human/tree/truck scale references.">
+  <meta name="description" content="Interactive scale drawings (elevation + top-down) of a MagiDome Type 1 (1V) geodesic dome with adjustable struts, knee wall, bracing, door, joint angles, cedar-shake roofing, and human/tree/truck scale references.">
 </head>
 <body>
 <title>MagiDome 1V Visualizer</title>
@@ -14,6 +14,7 @@
     --warn-bg:#fdf0e6; --warn-ink:#8a4b1f; --ok-bg:#eaf3e6; --ok-ink:#2f5228;
     --c-base:#8a5a2b; --c-upper:#2f6f4f; --c-diag:#b8863b; --c-spoke:#3d6b8f;
     --c-post:#6b7280; --c-sill:#4b5563; --c-door:#7a4a24; --c-truck:#334155; --c-brace:#c2603a;
+    --c-angle:#7c3aed; --c-shake:#9c6b3f;
     --radius:12px;
   }
   *{box-sizing:border-box}
@@ -159,6 +160,9 @@
       <div class="ctl">
         <label class="toggle"><input type="checkbox" id="showAngles"> <span class="swatch" style="background:var(--c-angle)"></span>Show joint angles <span style="font-weight:400;color:var(--muted)">(elevation)</span></label>
       </div>
+      <div class="ctl">
+        <label class="toggle"><input type="checkbox" id="showRoof"> <span class="swatch" style="background:var(--c-shake)"></span>Cedar shakes <span style="font-weight:400;color:var(--muted)">(top cap)</span></label>
+      </div>
 
       <div class="divider"></div>
 
@@ -222,6 +226,7 @@
           <span><span class="swatch" style="background:var(--c-spoke)"></span>apex spokes</span>
           <span><span class="swatch" style="background:var(--c-post)"></span>knee posts / sill</span>
           <span><span class="swatch" style="background:var(--c-brace)"></span>bracing</span>
+          <span><span class="swatch" style="background:var(--c-shake)"></span>cedar shakes</span>
           <span><span class="swatch" style="background:var(--c-door)"></span>door</span>
         </div>
       </div>
@@ -254,6 +259,7 @@
     door: { enabled:false, width:3.0, height:6.667, placement:'baseBay', removeStruts:true }, // 36" x 80" screen door
     bracing: { style:'none' },         // 'none' | 'triangular' | 'straight'
     showAngles: false,                 // annotate the varying joint angles
+    showRoof: false,                   // suggest cedar shakes on the apex cap
     scaleRefs: { human:true, humanHeight:5.667, tree:true, treeHeight:18, truck:false }
   };
 
@@ -377,7 +383,46 @@
   function fmtDeg(d){ return isFinite(d) ? d.toFixed(1)+'°' : '—'; }
 
   // ---------- SVG elevation ----------
-  var COLORS = { base:'#8a5a2b', upper:'#2f6f4f', diag:'#b8863b', spoke:'#3d6b8f', post:'#6b7280', sill:'#4b5563', door:'#7a4a24', truck:'#334155', brace:'#c2603a', angle:'#7c3aed' };
+  var COLORS = { base:'#8a5a2b', upper:'#2f6f4f', diag:'#b8863b', spoke:'#3d6b8f', post:'#6b7280', sill:'#4b5563', door:'#7a4a24', truck:'#334155', brace:'#c2603a', angle:'#7c3aed', shake:'#9c6b3f' };
+
+  // Cedar-shake suggestion on the apex cap. Shakes are laid out in each
+  // triangle's OWN plane (parametric coords) then run through `project`, so the
+  // courses foreshorten correctly and appear to skin the tilted panel.
+  // project(pt3d) -> [px,py].  cull=true skips panels facing away (elevation).
+  function shakesSVG(geo, project, cull){
+    if(!geo.apex || !isFinite(geo.apex.z)) return '';
+    function lerp(P,Q,t){ return {x:P.x+(Q.x-P.x)*t, y:P.y+(Q.y-P.y)*t, z:P.z+(Q.z-P.z)*t}; }
+    function d3(P,Q){ return Math.sqrt(Math.pow(P.x-Q.x,2)+Math.pow(P.y-Q.y,2)+Math.pow(P.z-Q.z,2)); }
+    var EXPOSURE=0.8, SHAKEW=0.6;   // ft: course exposure and shake width
+    var out=[];
+    for(var k=0;k<5;k++){
+      var A=geo.upper[k], B=geo.upper[(k+1)%5], C=geo.apex;
+      if(!(isFinite(A.x)&&isFinite(B.x)&&isFinite(C.z))) continue;
+      if(cull && ((A.y+B.y+C.y)/3) >= 0) continue;     // keep only front-facing panels
+      var pA=project(A), pB=project(B), pC=project(C);
+      // subtle skin so the panel reads as covered
+      out.push('<path d="M'+pA[0].toFixed(1)+','+pA[1].toFixed(1)+' L'+pB[0].toFixed(1)+','+pB[1].toFixed(1)+
+               ' L'+pC[0].toFixed(1)+','+pC[1].toFixed(1)+' Z" fill="#e6d3b8" opacity="0.55"/>');
+      var slant=(d3(A,C)+d3(B,C))/2;
+      var N=Math.max(3, Math.min(26, Math.round(slant/EXPOSURE)));
+      for(var i=0;i<N;i++){
+        var t0=i/N, t1=(i+1)/N;
+        var L0=lerp(A,C,t0), R0=lerp(B,C,t0), L1=lerp(A,C,t1), R1=lerp(B,C,t1);
+        var pL0=project(L0), pR0=project(R0);
+        out.push('<line x1="'+pL0[0].toFixed(1)+'" y1="'+pL0[1].toFixed(1)+'" x2="'+pR0[0].toFixed(1)+'" y2="'+pR0[1].toFixed(1)+
+                 '" stroke="'+COLORS.shake+'" stroke-width="1.1" opacity="0.85"/>');
+        var w=d3(L0,R0), kk=Math.max(2, Math.round(w/SHAKEW)), st=(i%2)*0.5;
+        for(var j=1;j<kk;j++){
+          var f=(j+st)/kk; if(f<=0||f>=1) continue;
+          var pb=lerp(L0,R0,f), pt=lerp(L1,R1,f), tk=lerp(pb,pt,0.62);
+          var ppb=project(pb), ptk=project(tk);
+          out.push('<line x1="'+ppb[0].toFixed(1)+'" y1="'+ppb[1].toFixed(1)+'" x2="'+ptk[0].toFixed(1)+'" y2="'+ptk[1].toFixed(1)+
+                   '" stroke="'+COLORS.shake+'" stroke-width="0.7" opacity="0.6"/>');
+        }
+      }
+    }
+    return out.join('');
+  }
 
   // small angle callout: leader from vertex (px,py) to a label box at (px+dx,py+dy)
   function angLabel(px,py,deg,dx,dy){
@@ -431,6 +476,9 @@
     // depth range for opacity
     var ys = geo.allVerts.map(function(v){return v.y;});
     var minY=Math.min.apply(null,ys), maxY=Math.max.apply(null,ys), yr=(maxY-minY)||1;
+
+    // cedar shakes on the apex cap (behind the struts), front-facing only
+    if(state.showRoof) s.push(shakesSVG(geo, function(P){ return [sx(P.x), sy(P.z)]; }, true));
 
     // edges
     var hb=hideBaseFront(geo), hs=hideSillFront(geo);
@@ -599,6 +647,9 @@
                      '<text x="'+sx(tree.x).toFixed(1)+'" y="'+(sy(tree.y)+tree.r*scale+13).toFixed(1)+'" font-size="10.5" fill="#6b6a63" text-anchor="middle">tree</text>'); }
     if(human){ s.push('<circle cx="'+sx(human.x).toFixed(1)+'" cy="'+sy(human.y).toFixed(1)+'" r="'+(human.r*scale).toFixed(1)+'" fill="#3f4b3a" opacity="0.9"/>'+
                       '<text x="'+sx(human.x).toFixed(1)+'" y="'+(sy(human.y)+human.r*scale+13).toFixed(1)+'" font-size="10.5" fill="#6b6a63" text-anchor="middle">person</text>'); }
+
+    // cedar shakes on the apex cap (all panels visible from above)
+    if(state.showRoof) s.push(shakesSVG(geo, function(P){ return [sx(P.x), sy(P.y)]; }, false));
 
     // dome struts (only those with planar extent)
     var hb=hideBaseFront(geo);
@@ -829,6 +880,7 @@
     document.getElementById('doorRemove').checked = state.door.removeStruts;
     document.getElementById('bracing').value = state.bracing.style;
     document.getElementById('showAngles').checked = state.showAngles;
+    document.getElementById('showRoof').checked = state.showRoof;
     document.getElementById('units').value = state.units;
   }
 
@@ -854,6 +906,7 @@
   bindRange('kneeHeight', function(v){ state.kneeWall.height=v; });
   document.getElementById('bracing').addEventListener('change', function(e){ state.bracing.style=e.target.value; render(); });
   document.getElementById('showAngles').addEventListener('change', function(e){ state.showAngles=e.target.checked; render(); });
+  document.getElementById('showRoof').addEventListener('change', function(e){ state.showRoof=e.target.checked; render(); });
 
   document.getElementById('human').addEventListener('change', function(e){ state.scaleRefs.human=e.target.checked; render(); });
   bindRange('humanHeight', function(v){ state.scaleRefs.humanHeight=v; });
