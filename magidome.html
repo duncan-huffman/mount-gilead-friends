@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Interactive scale drawings (elevation + top-down) of a MagiDome Type 1 (1V) geodesic dome with adjustable struts, knee wall, door, and human/tree/truck scale references.">
+  <meta name="description" content="Interactive scale drawings (elevation + top-down) of a MagiDome Type 1 (1V) geodesic dome with adjustable struts, knee wall, bracing, door, and human/tree/truck scale references.">
 </head>
 <body>
 <title>MagiDome 1V Visualizer</title>
@@ -13,7 +13,7 @@
     --line:#e2ded4; --accent:#4b7a3f; --accent-ink:#2f5228;
     --warn-bg:#fdf0e6; --warn-ink:#8a4b1f; --ok-bg:#eaf3e6; --ok-ink:#2f5228;
     --c-base:#8a5a2b; --c-upper:#2f6f4f; --c-diag:#b8863b; --c-spoke:#3d6b8f;
-    --c-post:#6b7280; --c-sill:#4b5563; --c-door:#7a4a24; --c-truck:#334155;
+    --c-post:#6b7280; --c-sill:#4b5563; --c-door:#7a4a24; --c-truck:#334155; --c-brace:#c2603a;
     --radius:12px;
   }
   *{box-sizing:border-box}
@@ -146,6 +146,16 @@
         <input type="range" id="kneeHeight" min="0.5" max="6" step="0.05" value="2">
       </div>
 
+      <div class="ctl">
+        <div class="row"><label for="bracing"><span class="swatch" style="background:var(--c-brace)"></span>Bracing</label></div>
+        <select id="bracing">
+          <option value="none">None</option>
+          <option value="triangular">Triangular (medial + knee X)</option>
+          <option value="straight">Straight (chord + knee diagonal)</option>
+        </select>
+        <div class="ends"><span>stiffens each triangle &amp; knee-wall bay</span></div>
+      </div>
+
       <div class="divider"></div>
 
       <div class="ctl">
@@ -181,7 +191,7 @@
         </div>
         <div class="ctl">
           <div class="row"><label for="doorWidth"><span class="swatch" style="background:var(--c-door)"></span>Door width</label><span class="val" id="valDoorW"></span></div>
-          <input type="range" id="doorWidth" min="2" max="4" step="0.0417" value="2.667">
+          <input type="range" id="doorWidth" min="2" max="4" step="0.0417" value="3.0">
         </div>
         <div class="ctl">
           <div class="row"><label for="doorHeight">Door height</label><span class="val" id="valDoorH"></span></div>
@@ -207,6 +217,7 @@
           <span><span class="swatch" style="background:var(--c-diag)"></span>diagonal band</span>
           <span><span class="swatch" style="background:var(--c-spoke)"></span>apex spokes</span>
           <span><span class="swatch" style="background:var(--c-post)"></span>knee posts / sill</span>
+          <span><span class="swatch" style="background:var(--c-brace)"></span>bracing</span>
           <span><span class="swatch" style="background:var(--c-door)"></span>door</span>
         </div>
       </div>
@@ -236,7 +247,8 @@
     struts: { base:8, upper:8, diag:8, spoke:8 },
     lockEqual: true,
     kneeWall: { enabled:false, height:2 },
-    door: { enabled:false, width:2.667, height:6.667, placement:'baseBay', removeStruts:true },
+    door: { enabled:false, width:3.0, height:6.667, placement:'baseBay', removeStruts:true }, // 36" x 80" screen door
+    bracing: { style:'none' },         // 'none' | 'triangular' | 'straight'
     scaleRefs: { human:true, humanHeight:5.667, tree:true, treeHeight:18, truck:false }
   };
 
@@ -280,6 +292,35 @@
       }
     }
 
+    // ---- bracing (per triangular face + knee-wall bay) ----
+    var braces = [];
+    var bstyle = (s.bracing && s.bracing.style) ? s.bracing.style : 'none';
+    if(bstyle !== 'none'){
+      var mid = function(a,b){ return {x:(a.x+b.x)/2, y:(a.y+b.y)/2, z:(a.z+b.z)/2}; };
+      var faces = [];
+      for(var f=0; f<5; f++){
+        faces.push({ p:upper[f],        a:base[f],  b:base[(f+1)%5]  });  // upward band triangle
+        faces.push({ p:base[(f+1)%5],   a:upper[f], b:upper[(f+1)%5] });  // downward band triangle
+        faces.push({ p:apex,            a:upper[f], b:upper[(f+1)%5] });  // apex triangle
+      }
+      faces.forEach(function(fc){
+        var mpa=mid(fc.p,fc.a), mpb=mid(fc.p,fc.b), mab=mid(fc.a,fc.b);
+        if(bstyle==='straight'){
+          braces.push({ a:mpa, b:mpb });                 // single horizontal chord
+        } else {                                          // triangular = medial triangle
+          braces.push({ a:mpa, b:mpb });
+          braces.push({ a:mpb, b:mab });
+          braces.push({ a:mab, b:mpa });
+        }
+      });
+      if(s.kneeWall.enabled){
+        for(var g=0; g<5; g++){
+          braces.push({ a:ground[g], b:base[(g+1)%5] });                        // diagonal
+          if(bstyle==='triangular') braces.push({ a:ground[(g+1)%5], b:base[g] }); // X
+        }
+      }
+    }
+
     var allVerts = base.concat(upper, [apex], ground);
     var eps = 1e-6;
     var isTrue1V = Math.abs(Lb-Lu)<eps && Math.abs(Lb-Ld)<eps && Math.abs(Lb-Lsp)<eps && !s.kneeWall.enabled;
@@ -288,7 +329,7 @@
     [['base',Lb],['upper',Lu],['diag',Ld],['spoke',Lsp]].forEach(function(p){ if(p[1]>8) longStruts.push({name:p[0], len:p[1]}); });
 
     return {
-      base:base, upper:upper, apex:apex, ground:ground, edges:edges, allVerts:allVerts,
+      base:base, upper:upper, apex:apex, ground:ground, edges:edges, braces:braces, allVerts:allVerts,
       dims:{ r_b:r_b, r_u:r_u, d_h:d_h, diameter:2*r_b, ridgeHeight:z_apex,
              wallHeight:z_upper, kneeHeight:h_knee, footprintArea:2.5*r_b*r_b*Math.sin(72*DEG) },
       lengths:{ base:Lb, upper:Lu, diag:Ld, spoke:Lsp },
@@ -315,7 +356,7 @@
   }
 
   // ---------- SVG elevation ----------
-  var COLORS = { base:'#8a5a2b', upper:'#2f6f4f', diag:'#b8863b', spoke:'#3d6b8f', post:'#6b7280', sill:'#4b5563', door:'#7a4a24', truck:'#334155' };
+  var COLORS = { base:'#8a5a2b', upper:'#2f6f4f', diag:'#b8863b', spoke:'#3d6b8f', post:'#6b7280', sill:'#4b5563', door:'#7a4a24', truck:'#334155', brace:'#c2603a' };
 
   function buildSVG(geo){
     return (state.view === 'plan') ? buildPlan(geo) : buildElevation(geo);
@@ -372,6 +413,16 @@
       s.push('<line x1="'+sx(e.a.x).toFixed(1)+'" y1="'+sy(e.a.z).toFixed(1)+
              '" x2="'+sx(e.b.x).toFixed(1)+'" y2="'+sy(e.b.z).toFixed(1)+
              '" stroke="'+COLORS[e.course]+'" stroke-width="'+w+'" stroke-linecap="round" opacity="'+op+'"/>');
+    });
+
+    // bracing
+    geo.braces.forEach(function(b){
+      if(!(isFinite(b.a.x)&&isFinite(b.a.z)&&isFinite(b.b.x)&&isFinite(b.b.z))) return;
+      var avgY=(b.a.y+b.b.y)/2;
+      var op=(0.35 + 0.5*((maxY-avgY)/yr)).toFixed(2);
+      s.push('<line x1="'+sx(b.a.x).toFixed(1)+'" y1="'+sy(b.a.z).toFixed(1)+
+             '" x2="'+sx(b.b.x).toFixed(1)+'" y2="'+sy(b.b.z).toFixed(1)+
+             '" stroke="'+COLORS.brace+'" stroke-width="1.7" stroke-dasharray="4 3" opacity="'+op+'"/>');
     });
 
     // vertex dots (hubs) - front-ish only for clarity
@@ -520,6 +571,14 @@
              '" x2="'+sx(e.b.x).toFixed(1)+'" y2="'+sy(e.b.y).toFixed(1)+
              '" stroke="'+COLORS[e.course]+'" stroke-width="2.4" stroke-linecap="round" opacity="0.92"/>');
     });
+    // bracing
+    geo.braces.forEach(function(b){
+      if(!(isFinite(b.a.x)&&isFinite(b.a.y)&&isFinite(b.b.x)&&isFinite(b.b.y))) return;
+      s.push('<line x1="'+sx(b.a.x).toFixed(1)+'" y1="'+sy(b.a.y).toFixed(1)+
+             '" x2="'+sx(b.b.x).toFixed(1)+'" y2="'+sy(b.b.y).toFixed(1)+
+             '" stroke="'+COLORS.brace+'" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.6"/>');
+    });
+
     // vertex dots
     geo.base.concat(geo.upper, [geo.apex]).forEach(function(v){
       if(!(isFinite(v.x)&&isFinite(v.y))) return;
@@ -611,9 +670,19 @@
     var body = rows.map(function(r){
       return '<tr><td>'+r[0]+' × '+r[1]+'</td><td>'+fmtLen(r[2])+'</td></tr>';
     }).join('');
+    var braceRows='';
+    if(geo.braces && geo.braces.length){
+      var groups={};
+      geo.braces.forEach(function(b){
+        var len=Math.sqrt(Math.pow(b.a.x-b.b.x,2)+Math.pow(b.a.y-b.b.y,2)+Math.pow(b.a.z-b.b.z,2));
+        if(isFinite(len)){ var k=fmtLen(len); groups[k]=(groups[k]||0)+1; }
+      });
+      braceRows='<tr><td colspan="2" style="padding-top:8px;color:var(--muted);font-weight:600">Bracing — '+state.bracing.style+' ('+geo.braces.length+')</td></tr>'+
+        Object.keys(groups).map(function(k){ return '<tr><td>Brace × '+groups[k]+'</td><td>'+k+'</td></tr>'; }).join('');
+    }
     var hubs = state.kneeWall.enabled ? '11 hubs + 5 knee posts' : '11 hubs';
     document.getElementById('cutlist').innerHTML =
-      '<table class="data">'+body+'<tr><td>Total struts</td><td>'+total+'</td></tr></table>'+
+      '<table class="data">'+body+'<tr><td>Total struts</td><td>'+total+'</td></tr>'+braceRows+'</table>'+
       '<div class="foot" style="margin-top:8px">'+hubs+
       (geo.isTrue1V ? ' · standard build: 25 equal struts @ '+fmtLen(geo.lengths.base) : '')+'</div>';
   }
@@ -711,6 +780,7 @@
     document.getElementById('doorWidth').value = state.door.width;
     document.getElementById('doorHeight').value = state.door.height;
     document.getElementById('doorRemove').checked = state.door.removeStruts;
+    document.getElementById('bracing').value = state.bracing.style;
     document.getElementById('units').value = state.units;
   }
 
@@ -734,6 +804,7 @@
 
   document.getElementById('kneeEnabled').addEventListener('change', function(e){ state.kneeWall.enabled=e.target.checked; render(); });
   bindRange('kneeHeight', function(v){ state.kneeWall.height=v; });
+  document.getElementById('bracing').addEventListener('change', function(e){ state.bracing.style=e.target.value; render(); });
 
   document.getElementById('human').addEventListener('change', function(e){ state.scaleRefs.human=e.target.checked; render(); });
   bindRange('humanHeight', function(v){ state.scaleRefs.humanHeight=v; });
