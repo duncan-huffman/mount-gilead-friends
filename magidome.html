@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Interactive scale drawings (elevation + top-down) of a MagiDome Type 1 (1V) geodesic dome with adjustable struts, knee wall, bracing, door, joint angles, cedar-shake roofing, and human/tree/truck scale references.">
+  <meta name="description" content="Interactive scale drawings (elevation, 3D, top-down) of a MagiDome Type 1 (1V) geodesic dome with adjustable struts, knee wall, bracing, door, joint angles, cedar-shake roofing, and scale references.">
 </head>
 <body>
 <title>MagiDome 1V Visualizer</title>
@@ -215,6 +215,7 @@
     <section class="stage">
       <div class="viewtabs" id="viewtabs">
         <button type="button" data-view="elevation" class="active">Elevation</button>
+        <button type="button" data-view="iso">3D</button>
         <button type="button" data-view="plan">Top-down</button>
       </div>
       <div class="card">
@@ -388,8 +389,9 @@
   // Cedar-shake suggestion on the apex cap. Shakes are laid out in each
   // triangle's OWN plane (parametric coords) then run through `project`, so the
   // courses foreshorten correctly and appear to skin the tilted panel.
-  // project(pt3d) -> [px,py].  cull=true skips panels facing away (elevation).
-  function shakesSVG(geo, project, cull){
+  // project(pt3d) -> [px,py].  opts.cullFrontY (elevation) or opts.viewer=[x,y,z] (any camera).
+  function shakesSVG(geo, project, opts){
+    opts = opts || {};
     if(!geo.apex || !isFinite(geo.apex.z)) return '';
     function lerp(P,Q,t){ return {x:P.x+(Q.x-P.x)*t, y:P.y+(Q.y-P.y)*t, z:P.z+(Q.z-P.z)*t}; }
     function d3(P,Q){ return Math.sqrt(Math.pow(P.x-Q.x,2)+Math.pow(P.y-Q.y,2)+Math.pow(P.z-Q.z,2)); }
@@ -398,7 +400,12 @@
     for(var k=0;k<5;k++){
       var A=geo.upper[k], B=geo.upper[(k+1)%5], C=geo.apex;
       if(!(isFinite(A.x)&&isFinite(B.x)&&isFinite(C.z))) continue;
-      if(cull && ((A.y+B.y+C.y)/3) >= 0) continue;     // keep only front-facing panels
+      if(opts.viewer){
+        var ux=B.x-A.x,uy=B.y-A.y,uz=B.z-A.z, vx=C.x-A.x,vy=C.y-A.y,vz=C.z-A.z;
+        var nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+        if(nz<0){ nx=-nx; ny=-ny; nz=-nz; }            // orient outward/upward
+        if(nx*opts.viewer[0]+ny*opts.viewer[1]+nz*opts.viewer[2] <= 0) continue;
+      } else if(opts.cullFrontY && ((A.y+B.y+C.y)/3) >= 0) continue;
       var pA=project(A), pB=project(B), pC=project(C);
       // subtle skin so the panel reads as covered
       out.push('<path d="M'+pA[0].toFixed(1)+','+pA[1].toFixed(1)+' L'+pB[0].toFixed(1)+','+pB[1].toFixed(1)+
@@ -435,7 +442,9 @@
   }
 
   function buildSVG(geo){
-    return (state.view === 'plan') ? buildPlan(geo) : buildElevation(geo);
+    if(state.view === 'plan') return buildPlan(geo);
+    if(state.view === 'iso')  return buildIso(geo);
+    return buildElevation(geo);
   }
 
   // door strut-hiding helpers (front bay = edge base[0]-base[1] / ground[0]-ground[1])
@@ -478,7 +487,7 @@
     var minY=Math.min.apply(null,ys), maxY=Math.max.apply(null,ys), yr=(maxY-minY)||1;
 
     // cedar shakes on the apex cap (behind the struts), front-facing only
-    if(state.showRoof) s.push(shakesSVG(geo, function(P){ return [sx(P.x), sy(P.z)]; }, true));
+    if(state.showRoof) s.push(shakesSVG(geo, function(P){ return [sx(P.x), sy(P.z)]; }, {cullFrontY:true}));
 
     // edges
     var hb=hideBaseFront(geo), hs=hideSillFront(geo);
@@ -649,7 +658,7 @@
                       '<text x="'+sx(human.x).toFixed(1)+'" y="'+(sy(human.y)+human.r*scale+13).toFixed(1)+'" font-size="10.5" fill="#6b6a63" text-anchor="middle">person</text>'); }
 
     // cedar shakes on the apex cap (all panels visible from above)
-    if(state.showRoof) s.push(shakesSVG(geo, function(P){ return [sx(P.x), sy(P.y)]; }, false));
+    if(state.showRoof) s.push(shakesSVG(geo, function(P){ return [sx(P.x), sy(P.y)]; }, {}));
 
     // dome struts (only those with planar extent)
     var hb=hideBaseFront(geo);
@@ -727,6 +736,86 @@
     g+='<text x="'+((left+left+bw)/2).toFixed(1)+'" y="'+(top+bh+14).toFixed(1)+'" font-size="10.5" fill="'+COLORS.truck+'" text-anchor="middle">Tundra '+fmtLen(TRUCK.length)+' × '+fmtLen(TRUCK.width)+'</text>';
     g+='</g>';
     return g;
+  }
+
+  // ---------- SVG isometric (3D) ----------
+  var ISO_AZ = 20*Math.PI/180, ISO_EL = 20*Math.PI/180;  // azimuth / look-down
+  function buildIso(geo){
+    var W=680, H=600, mS=48, mT=40, mB=52;
+    var ca=Math.cos(ISO_AZ), sa=Math.sin(ISO_AZ), ce=Math.cos(ISO_EL), se=Math.sin(ISO_EL);
+    // model point -> {X (screen-right), up (screen-up), depth (into screen)}
+    function pr(P){ var X=P.x*ca - P.y*sa, Y=P.x*sa + P.y*ca; return { X:X, up:P.z*ce + Y*se, depth:Y*ce - P.z*se }; }
+    var viewer = [ -sa*ce, -ca*ce, se ];   // direction from scene toward camera (for facing tests)
+
+    // gather bounds from every drawable point
+    var pts = geo.allVerts.slice();
+    var yFront = geo.base[0].y, dw=state.door.width, dh=state.door.height;
+    var doorC = [ {x:-dw/2,y:yFront,z:0}, {x:dw/2,y:yFront,z:0}, {x:dw/2,y:yFront,z:dh}, {x:-dw/2,y:yFront,z:dh} ];
+    if(state.door.enabled) pts = pts.concat(doorC);
+    var Xs=[], Us=[];
+    pts.forEach(function(P){ if(isFinite(P.x)&&isFinite(P.z)){ var q=pr(P); Xs.push(q.X); Us.push(q.up); } });
+    if(!Xs.length) return '<svg viewBox="0 0 '+W+' '+H+'"></svg>';
+    var minX=Math.min.apply(null,Xs), maxX=Math.max.apply(null,Xs), minU=Math.min.apply(null,Us), maxU=Math.max.apply(null,Us);
+    var scale=Math.min((W-2*mS)/((maxX-minX)||1), (H-mT-mB)/((maxU-minU)||1));
+    var shiftX=((W-2*mS)-(maxX-minX)*scale)/2;
+    function SX(P){ var q=pr(P); return [ mS+shiftX+(q.X-minX)*scale, (H-mB)-(q.up-minU)*scale ]; }
+
+    var s=[];
+    s.push('<svg viewBox="0 0 '+W+' '+H+'" style="aspect-ratio:'+W+'/'+H+'" xmlns="http://www.w3.org/2000/svg" font-family="inherit">');
+
+    // ground footprint (base ring at z=0, or knee ground ring)
+    var floor = state.kneeWall.enabled ? geo.ground : geo.base.map(function(v){ return {x:v.x,y:v.y,z:0}; });
+    if(floor.length===5 && isFinite(floor[0].x)){
+      var fp = floor.map(function(v){ return SX(v); });
+      s.push('<path d="M'+fp.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1);}).join(' L')+' Z" fill="#ece6d8" stroke="#c7bfae" stroke-width="1"/>');
+    }
+
+    // cedar shakes (camera-facing apex panels), behind the frame
+    if(state.showRoof) s.push(shakesSVG(geo, SX, { viewer:viewer }));
+
+    // collect struts + braces, draw back-to-front (painter's)
+    var hb=hideBaseFront(geo), hs=hideSillFront(geo);
+    var members=[];
+    geo.edges.forEach(function(e){
+      if(!(isFinite(e.a.x)&&isFinite(e.a.z)&&isFinite(e.b.x)&&isFinite(e.b.z))) return;
+      if(hb && e.course==='base' && isFrontEdge(e, geo.base[0], geo.base[1])) return;
+      if(hs && e.course==='sill' && geo.ground.length && isFrontEdge(e, geo.ground[0], geo.ground[1])) return;
+      members.push({ a:e.a, b:e.b, color:COLORS[e.course], w:(e.course==='sill'||e.course==='post')?2.6:3.0, dash:'' });
+    });
+    geo.braces.forEach(function(b){
+      if(!(isFinite(b.a.x)&&isFinite(b.a.z)&&isFinite(b.b.x)&&isFinite(b.b.z))) return;
+      members.push({ a:b.a, b:b.b, color:COLORS.brace, w:1.7, dash:'4 3' });
+    });
+    members.forEach(function(m){ m.depth=(pr(m.a).depth+pr(m.b).depth)/2; });
+    members.sort(function(p,q){ return q.depth-p.depth; });   // far first
+    var dMin=Infinity,dMax=-Infinity; members.forEach(function(m){ dMin=Math.min(dMin,m.depth); dMax=Math.max(dMax,m.depth); });
+    var dR=(dMax-dMin)||1;
+    members.forEach(function(m){
+      var A=SX(m.a), B=SX(m.b), op=(0.5+0.5*((m.depth-dMin)/dR)).toFixed(2); // nearer = more opaque
+      s.push('<line x1="'+A[0].toFixed(1)+'" y1="'+A[1].toFixed(1)+'" x2="'+B[0].toFixed(1)+'" y2="'+B[1].toFixed(1)+
+             '" stroke="'+m.color+'" stroke-width="'+m.w+'" stroke-linecap="round"'+(m.dash?' stroke-dasharray="'+m.dash+'"':'')+' opacity="'+op+'"/>');
+    });
+
+    // hubs
+    geo.allVerts.forEach(function(v){ if(!(isFinite(v.x)&&isFinite(v.z))) return; var P=SX(v); s.push('<circle cx="'+P[0].toFixed(1)+'" cy="'+P[1].toFixed(1)+'" r="3.2" fill="#3a382f"/>'); });
+
+    // door as a flat panel in the front bay
+    if(state.door.enabled){
+      var q=doorC.map(function(v){ return SX(v); });
+      s.push('<path d="M'+q.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1);}).join(' L')+' Z" fill="#efe4cf" stroke="'+COLORS.door+'" stroke-width="2.2"/>');
+    }
+
+    // scale bar
+    var barFt=[10,5,2,1].filter(function(b){ return b*scale < W*0.3; })[0] || 1;
+    var bx0=mS, by=H-16, bx1=mS+barFt*scale;
+    s.push('<line x1="'+bx0+'" y1="'+by+'" x2="'+bx1+'" y2="'+by+'" stroke="#7a7466" stroke-width="2"/>');
+    s.push('<line x1="'+bx0+'" y1="'+(by-4)+'" x2="'+bx0+'" y2="'+(by+4)+'" stroke="#7a7466" stroke-width="2"/>');
+    s.push('<line x1="'+bx1+'" y1="'+(by-4)+'" x2="'+bx1+'" y2="'+(by+4)+'" stroke="#7a7466" stroke-width="2"/>');
+    s.push('<text x="'+(bx1+8)+'" y="'+(by+4)+'" font-size="12" fill="#7a7466">'+fmtLen(barFt)+'</text>');
+    s.push('<text x="'+mS+'" y="20" font-size="12" fill="#9a9488">3D view — struts show their true lean &amp; depth</text>');
+
+    s.push('</svg>');
+    return s.join('');
   }
 
   // ---------- Panels ----------
